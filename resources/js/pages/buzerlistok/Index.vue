@@ -206,66 +206,130 @@ function daysDescending(week: Week): string[] {
     return [...week.days].reverse();
 }
 
-const submitting = ref(false);
+type PageProps = {
+    weeks: Week[];
+    dayResults: App.Data.Buzerlistok.DayResultData[];
+};
 
-function submitMark(goalId: number, date: string, status: MarkStatus | null) {
-    if (submitting.value) {
-        return;
+/**
+ * A day's result as the server rates it: any failed goal fails the day, any
+ * unmarked goal leaves it incomplete, otherwise it succeeded.
+ */
+function dayResultFor(week: Week, date: string): App.Enums.Buzerlistok.DayResult {
+    const statuses = week.goals.map(
+        (goal) => goal.marks.find((mark) => mark.marked_on === date)?.status,
+    );
+
+    if (statuses.includes('fail')) {
+        return 'fail';
     }
 
-    submitting.value = true;
+    return statuses.includes(undefined) ? 'incomplete' : 'success';
+}
 
+/**
+ * Paint the cell straight away and save it in the background. Visits are async
+ * so quick clicks don't cancel each other; a failed save reverts the cell.
+ */
+function submitMark(goalId: number, date: string, status: MarkStatus | null) {
     router.put(
         marks.update.url(goalId),
         { marked_on: date, status },
         {
+            async: true,
             preserveScroll: true,
             preserveState: true,
-            onFinish: () => {
-                submitting.value = false;
+            optimistic: (props) => {
+                const current = props as unknown as PageProps;
+                let changedWeek: Week | null = null;
+
+                const weeks = current.weeks.map((week) => {
+                    if (!week.goals.some((goal) => goal.id === goalId)) {
+                        return week;
+                    }
+
+                    changedWeek = {
+                        ...week,
+                        goals: week.goals.map((goal) => {
+                            if (goal.id !== goalId) {
+                                return goal;
+                            }
+
+                            const otherMarks = goal.marks.filter(
+                                (mark) => mark.marked_on !== date,
+                            );
+
+                            return {
+                                ...goal,
+                                marks:
+                                    status === null
+                                        ? otherMarks
+                                        : [
+                                              ...otherMarks,
+                                              { marked_on: date, status },
+                                          ],
+                            };
+                        }),
+                    };
+
+                    return changedWeek;
+                });
+
+                if (changedWeek === null) {
+                    return {};
+                }
+
+                const result = dayResultFor(changedWeek, date);
+                const dayResults = current.dayResults.some(
+                    (entry) => entry.date === date,
+                )
+                    ? current.dayResults.map((entry) =>
+                          entry.date === date ? { date, result } : entry,
+                      )
+                    : [...current.dayResults, { date, result }];
+
+                return { weeks, dayResults };
             },
         },
     );
 }
 
-const updatingWeeklyGoal = ref(false);
-
 /**
  * Weekly goal boxes fill from the left, so ticking any empty box ticks it and
  * the ones before it, and unticking a ticked box clears it and the ones after.
+ * Like marks, the boxes update straight away and save in the background.
  */
 function toggleWeeklyBox(weeklyGoal: WeeklyGoal, box: number) {
-    if (updatingWeeklyGoal.value) {
-        return;
-    }
-
-    updatingWeeklyGoal.value = true;
+    const completionCount =
+        box <= weeklyGoal.completions ? box - 1 : box;
 
     router.put(
         completions.update.url(weeklyGoal.id),
-        { completions: box <= weeklyGoal.completions ? box - 1 : box },
+        { completions: completionCount },
         {
+            async: true,
             preserveScroll: true,
             preserveState: true,
-            onFinish: () => {
-                updatingWeeklyGoal.value = false;
-            },
+            optimistic: (props) => ({
+                weeks: (props.weeks as Week[]).map((week) => ({
+                    ...week,
+                    weekly_goals: week.weekly_goals.map((goal) =>
+                        goal.id === weeklyGoal.id
+                            ? { ...goal, completions: completionCount }
+                            : goal,
+                    ),
+                })),
+            }),
         },
     );
 }
 
 function paintCell(goalId: number, date: string) {
-    if (submitting.value) {
-        return;
-    }
-
-    if (activeBrush.value === 'erase') {
-        submitMark(goalId, date, null);
-
-        return;
-    }
-
-    submitMark(goalId, date, activeBrush.value);
+    submitMark(
+        goalId,
+        date,
+        activeBrush.value === 'erase' ? null : activeBrush.value,
+    );
 }
 
 // --- Create week dialog ---------------------------------------------------
@@ -799,7 +863,6 @@ function weekRange(week: Week): string {
                                                   : ''
                                         }`"
                                         :aria-pressed="box <= weeklyGoal.completions"
-                                        :disabled="updatingWeeklyGoal"
                                         @click="toggleWeeklyBox(weeklyGoal, box)"
                                     >
                                         <Check
