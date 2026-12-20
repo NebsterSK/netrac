@@ -29,7 +29,7 @@ class ExpenseCategoryBreakdownData extends Data
             id: $category->id,
             name: $category->name,
             color: $category->color,
-            total: (int) $category->expenses->sum('amount'),
+            total: $category->expenses->sum(fn (Expense $expense): int => $expense->amount),
             expenses: $category->expenses
                 ->map(fn (Expense $expense): ExpenseSliceData => ExpenseSliceData::from($expense))
                 ->all(),

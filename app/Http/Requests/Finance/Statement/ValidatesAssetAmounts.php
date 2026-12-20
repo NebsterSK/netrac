@@ -36,7 +36,7 @@ trait ValidatesAssetAmounts
             return ['amounts' => ['present', 'array']];
         }
 
-        $assetIds = $this->assets()->pluck('id');
+        $assetIds = $this->assets()->map(fn (Asset $asset): int => $asset->id);
 
         $rules = [
             'amounts' => $assetIds->isEmpty()
@@ -49,6 +49,19 @@ trait ValidatesAssetAmounts
         }
 
         return $rules;
+    }
+
+    /**
+     * Validated amounts, keyed by asset id.
+     *
+     * @return array<int, int|string>
+     */
+    public function validatedAmounts(): array
+    {
+        /** @var array<int, int|string> $amounts validated as an integer per asset id */
+        $amounts = $this->safe()->array('amounts');
+
+        return $amounts;
     }
 
     /**

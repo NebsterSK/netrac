@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Finance;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Finance\OwnerFilter\UpdateOwnerFilterRequest;
+use App\Models\User;
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Log;
@@ -11,16 +13,16 @@ use Throwable;
 
 class OwnerFilterController extends Controller
 {
-    public function update(UpdateOwnerFilterRequest $request): RedirectResponse
+    public function update(UpdateOwnerFilterRequest $request, #[CurrentUser] User $user): RedirectResponse
     {
         try {
-            $request->user()->update(['finance_owner_id' => $request->validated('owner_id')]);
+            $user->update(['finance_owner_id' => $request->validated('owner_id')]);
         } catch (Throwable $error) {
             Log::error('Failed to update owner filter', [
                 'exception_message' => $error->getMessage(),
                 'exception_file' => $error->getFile(),
                 'exception_line' => $error->getLine(),
-                'user_id' => $request->user()->id,
+                'user_id' => $user->id,
             ]);
 
             return back()->with('error', 'Failed to update owner filter.');

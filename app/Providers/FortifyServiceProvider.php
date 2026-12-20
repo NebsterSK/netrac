@@ -78,7 +78,9 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('login', function (Request $request) {
-            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
+            // Unvalidated here: a malformed (array) username must not crash the limiter.
+            $username = $request->input(Fortify::username());
+            $throttleKey = Str::transliterate(Str::lower(is_scalar($username) ? (string) $username : '').'|'.$request->ip());
 
             return Limit::perMinute(5)->by($throttleKey);
         });

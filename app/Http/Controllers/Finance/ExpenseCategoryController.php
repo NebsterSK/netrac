@@ -8,8 +8,9 @@ use App\Http\Requests\Finance\ExpenseCategory\ReorderExpenseCategoriesRequest;
 use App\Http\Requests\Finance\ExpenseCategory\StoreExpenseCategoryRequest;
 use App\Http\Requests\Finance\ExpenseCategory\UpdateExpenseCategoryRequest;
 use App\Models\Finance\ExpenseCategory;
+use App\Models\User;
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
@@ -18,9 +19,9 @@ use Throwable;
 
 class ExpenseCategoryController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(#[CurrentUser] User $user): Response
     {
-        $ownerFilter = $request->user()->financeOwnerFilter();
+        $ownerFilter = $user->financeOwnerFilter();
 
         $expenseCategories = ExpenseCategory::withCount(['expenses' => fn ($query) => $query->ownedBy($ownerFilter)])
             ->orderBy('name')
@@ -34,9 +35,11 @@ class ExpenseCategoryController extends Controller
     public function store(StoreExpenseCategoryRequest $request): RedirectResponse
     {
         try {
+            $maxPosition = ExpenseCategory::max('position');
+
             ExpenseCategory::create([
                 ...$request->validated(),
-                'position' => (int) ExpenseCategory::max('position') + 1,
+                'position' => (is_numeric($maxPosition) ? (int) $maxPosition : 0) + 1,
             ]);
         } catch (Throwable $error) {
             Log::error('Failed to create expense category', [
@@ -72,7 +75,7 @@ class ExpenseCategoryController extends Controller
     {
         try {
             DB::transaction(function () use ($request): void {
-                foreach ($request->validated('ids') as $index => $id) {
+                foreach ($request->safe()->array('ids') as $index => $id) {
                     ExpenseCategory::whereKey($id)->update(['position' => $index + 1]);
                 }
             });

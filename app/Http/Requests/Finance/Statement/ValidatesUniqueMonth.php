@@ -4,6 +4,7 @@ namespace App\Http\Requests\Finance\Statement;
 
 use App\Models\Finance\Statement;
 use Closure;
+use DateTimeInterface;
 use Illuminate\Support\Carbon;
 
 /**
@@ -18,7 +19,8 @@ trait ValidatesUniqueMonth
      */
     protected function uniqueMonthRule(): Closure
     {
-        return function (string $attribute, mixed $value, Closure $fail): void {
+        // The preceding bail + date rules guarantee a parseable $value.
+        return function (string $attribute, DateTimeInterface|string|int|float $value, Closure $fail): void {
             $ownerId = $this->statementOwnerId();
 
             if ($ownerId === null) {
@@ -30,7 +32,7 @@ trait ValidatesUniqueMonth
             $monthTaken = Statement::query()
                 ->ownedBy($ownerId)
                 ->where('month', Carbon::parse($value)->format('Y-m'))
-                ->when($currentStatement instanceof Statement, fn ($query) => $query->whereKeyNot($currentStatement->getKey()))
+                ->when($currentStatement instanceof Statement ? $currentStatement : null, fn ($query, Statement $statement) => $query->whereKeyNot($statement->getKey()))
                 ->exists();
 
             if ($monthTaken) {

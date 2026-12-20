@@ -11,6 +11,7 @@ use App\Http\Requests\Finance\Expense\UpdateExpenseRequest;
 use App\Models\Finance\Expense;
 use App\Models\Finance\ExpenseCategory;
 use App\Models\User;
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Log;
@@ -23,9 +24,9 @@ use Throwable;
 
 class ExpenseController extends Controller
 {
-    public function index(IndexExpenseRequest $request): Response
+    public function index(IndexExpenseRequest $request, #[CurrentUser] User $user): Response
     {
-        $expenses = QueryBuilder::for(Expense::query()->ownedBy($request->user()->financeOwnerFilter()))
+        $expenses = QueryBuilder::for(Expense::query()->ownedBy($user->financeOwnerFilter()))
             ->allowedFilters(
                 AllowedFilter::partial('name'),
                 AllowedFilter::exact('expense_category_id'),
@@ -71,7 +72,7 @@ class ExpenseController extends Controller
             'filters' => [
                 'name' => $request->string('filter.name')->toString(),
                 'expense_category_ids' => array_values(array_filter(
-                    explode(',', (string) $request->input('filter.expense_category_id', '')),
+                    explode(',', $request->safe()->string('filter.expense_category_id')->toString()),
                 )),
             ],
             'sort' => $request->string('sort', '-amount')->toString(),

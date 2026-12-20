@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Finance\Statement;
 
 use App\Models\Finance\Statement;
+use DateTimeInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Validator;
 
@@ -25,12 +26,12 @@ trait ValidatesDraftPosition
                     return;
                 }
 
-                $date = Carbon::parse($this->input('date'));
+                $date = Carbon::parse($this->string('date')->toString());
                 $currentStatement = $this->route('statement');
 
                 $otherStatements = Statement::query()
                     ->ownedBy($this->statementOwnerId())
-                    ->when($currentStatement instanceof Statement, fn ($query) => $query->whereKeyNot($currentStatement->getKey()));
+                    ->when($currentStatement instanceof Statement ? $currentStatement : null, fn ($query, Statement $statement) => $query->whereKeyNot($statement->getKey()));
 
                 if ($this->boolean('is_draft')) {
                     if ((clone $otherStatements)->where('is_draft', true)->exists()) {
@@ -41,7 +42,7 @@ trait ValidatesDraftPosition
 
                     $latestRealDate = (clone $otherStatements)->where('is_draft', false)->max('date');
 
-                    if ($latestRealDate !== null && $date->lte(Carbon::parse($latestRealDate))) {
+                    if (is_string($latestRealDate) && $date->lte(Carbon::parse($latestRealDate))) {
                         $validator->errors()->add('is_draft', 'A draft must be dated after the latest statement.');
                     }
 
@@ -50,7 +51,7 @@ trait ValidatesDraftPosition
 
                 $draftDate = (clone $otherStatements)->where('is_draft', true)->value('date');
 
-                if ($draftDate !== null && $date->gte(Carbon::parse($draftDate))) {
+                if ($draftDate instanceof DateTimeInterface && $date->gte(Carbon::parse($draftDate))) {
                     $validator->errors()->add('date', 'A statement must be dated before the existing draft.');
                 }
             },

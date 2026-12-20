@@ -67,7 +67,8 @@ class NetWorthMonthData extends Data
     {
         $firstMonthByOwner = $statements
             ->groupBy('user_id')
-            ->map(fn (Collection $ownerStatements): string => $ownerStatements->min('month'));
+            ->map(fn (Collection $ownerStatements): ?string => $ownerStatements->min(fn (Statement $statement): string => $statement->month))
+            ->filter();
 
         /** @var array<int, int>|null $previousOwnerTotals */
         $previousOwnerTotals = null;

@@ -49,8 +49,11 @@ class SessionController extends Controller
                     'performed_at' => now(),
                 ]);
 
+                /** @var array<int, int|string> $exerciseIds validated as distinct existing exercise ids */
+                $exerciseIds = $request->safe()->array('exercise_ids');
+
                 $pivot = [];
-                foreach ($request->validated('exercise_ids') as $position => $exerciseId) {
+                foreach ($exerciseIds as $position => $exerciseId) {
                     $pivot[$exerciseId] = ['position' => $position, 'completed' => false];
                 }
 

@@ -50,7 +50,7 @@ class MonthlyBalanceData extends Data
                 ->keyBy(fn (self $balance): string => substr($balance->date, 0, 7)));
 
         if ($ownerId !== null) {
-            return $seriesByOwner->first()->values();
+            return $seriesByOwner->firstOrFail()->values();
         }
 
         $trackedAssets->load('owner');
@@ -97,8 +97,8 @@ class MonthlyBalanceData extends Data
     private static function combine(Collection $seriesByOwner, Collection $ownerNames): Collection
     {
         $firstMonthByOwner = $seriesByOwner
-            ->reject(fn (Collection $series): bool => $series->isEmpty())
-            ->map(fn (Collection $series): string => $series->keys()->min());
+            ->map(fn (Collection $series): ?string => $series->keys()->min())
+            ->filter();
 
         return $seriesByOwner
             ->flatMap(fn (Collection $series): array => $series->keys()->all())
@@ -118,7 +118,7 @@ class MonthlyBalanceData extends Data
 
                 return new self(
                     date: $month.'-01',
-                    amount: (int) $balances->sum('amount'),
+                    amount: $balances->sum(fn (self $balance): int => $balance->amount),
                     note: $note === '' ? null : $note,
                     is_draft: $requiredOwnerIds->contains(
                         fn (int $ownerId): bool => ! $balances->has($ownerId) || $balances[$ownerId]->is_draft,
