@@ -9,8 +9,9 @@ use App\Http\Requests\Finance\Statement\StoreStatementRequest;
 use App\Http\Requests\Finance\Statement\UpdateStatementRequest;
 use App\Models\Finance\Asset;
 use App\Models\Finance\Statement;
+use App\Models\User;
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -20,9 +21,9 @@ use Throwable;
 
 class NetWorthController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(#[CurrentUser] User $user): Response
     {
-        $ownerFilter = $request->user()->financeOwnerFilter();
+        $ownerFilter = $user->financeOwnerFilter();
 
         return Inertia::render('finance/NetWorth', [
             'assets' => AssetData::collect(Asset::query()->ownedBy($ownerFilter)->orderBy('name')->get()),
@@ -37,7 +38,7 @@ class NetWorthController extends Controller
             DB::transaction(function () use ($request): void {
                 $statement = Statement::create($request->safe()->except('amounts'));
 
-                $statement->assets()->sync($this->assetAmounts($request->validated('amounts')));
+                $statement->assets()->sync($this->assetAmounts($request->validatedAmounts()));
             });
         } catch (Throwable $error) {
             Log::error('Failed to create statement', [
@@ -58,7 +59,7 @@ class NetWorthController extends Controller
             DB::transaction(function () use ($request, $statement): void {
                 $statement->update($request->safe()->except('amounts'));
 
-                $statement->assets()->sync($this->assetAmounts($request->validated('amounts')));
+                $statement->assets()->sync($this->assetAmounts($request->validatedAmounts()));
             });
         } catch (Throwable $error) {
             Log::error('Failed to update statement', [
@@ -109,7 +110,7 @@ class NetWorthController extends Controller
     /**
      * Shape validated amounts (keyed by asset id) as pivot attributes for sync().
      *
-     * @param  array<int, int>  $amounts
+     * @param  array<int, int|string>  $amounts
      * @return array<int, array{amount: int}>
      */
     private function assetAmounts(array $amounts): array

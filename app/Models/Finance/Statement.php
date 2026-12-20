@@ -64,7 +64,7 @@ class Statement extends Model
     public function amounts(): array
     {
         return $this->assets
-            ->mapWithKeys(fn (Asset $asset): array => [$asset->id => (int) $asset->pivot->amount])
+            ->mapWithKeys(fn (Asset $asset): array => [$asset->id => (int) $asset->pivot?->amount])
             ->all();
     }
 
@@ -73,6 +73,6 @@ class Statement extends Model
      */
     public function amountIn(Asset $asset): int
     {
-        return (int) $this->assets->firstWhere('id', $asset->id)?->pivot->amount;
+        return (int) $this->assets->firstWhere('id', $asset->id)?->pivot?->amount;
     }
 }

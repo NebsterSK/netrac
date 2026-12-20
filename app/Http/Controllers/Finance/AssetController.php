@@ -8,8 +8,8 @@ use App\Http\Requests\Finance\Asset\StoreAssetRequest;
 use App\Http\Requests\Finance\Asset\UpdateAssetRequest;
 use App\Models\Finance\Asset;
 use App\Models\User;
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
@@ -18,10 +18,10 @@ use Throwable;
 
 class AssetController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(#[CurrentUser] User $user): Response
     {
         $assets = Asset::query()
-            ->ownedBy($request->user()->financeOwnerFilter())
+            ->ownedBy($user->financeOwnerFilter())
             ->withCount('statements')
             ->orderBy(
                 User::query()

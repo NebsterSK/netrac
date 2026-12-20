@@ -30,9 +30,11 @@ class ExerciseCategoryController extends Controller
         try {
             // A new category forms its own lowest tier so the bottom-most tier
             // keeps exactly one category (the one randomize places last).
+            $maxPriority = ExerciseCategory::max('priority');
+
             ExerciseCategory::create([
                 ...$request->validated(),
-                'priority' => (ExerciseCategory::max('priority') ?? 0) + 1,
+                'priority' => (is_numeric($maxPriority) ? (int) $maxPriority : 0) + 1,
             ]);
         } catch (Throwable $error) {
             Log::error('Failed to create exercise category', [
@@ -68,8 +70,9 @@ class ExerciseCategoryController extends Controller
     {
         $priorities = ExerciseCategory::query()
             ->where('id', '!=', $exerciseCategory->id)
-            ->pluck('priority')
-            ->push((int) $request->validated('priority'))
+            ->get(['priority'])
+            ->map(fn (ExerciseCategory $category): int => $category->priority)
+            ->push($request->safe()->integer('priority'))
             ->all();
 
         if (! $this->lowestTierStaysSingle($priorities)) {
@@ -95,7 +98,8 @@ class ExerciseCategoryController extends Controller
     {
         $remaining = ExerciseCategory::query()
             ->where('id', '!=', $exerciseCategory->id)
-            ->pluck('priority')
+            ->get(['priority'])
+            ->map(fn (ExerciseCategory $category): int => $category->priority)
             ->all();
 
         if (! $this->lowestTierStaysSingle($remaining)) {

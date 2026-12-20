@@ -61,7 +61,7 @@ class ExerciseController extends Controller
             'filters' => [
                 'name' => $request->string('filter.name')->toString(),
                 'exercise_category_ids' => array_values(array_filter(
-                    explode(',', (string) $request->input('filter.exercise_category_id', '')),
+                    explode(',', $request->safe()->string('filter.exercise_category_id')->toString()),
                 )),
             ],
             'sort' => $request->string('sort', 'name')->toString(),

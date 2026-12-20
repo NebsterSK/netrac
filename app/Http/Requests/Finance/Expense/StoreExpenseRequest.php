@@ -15,7 +15,7 @@ class StoreExpenseRequest extends FormRequest
         return [
             'user_id' => ['required', 'integer', 'exists:users,id'],
             'expense_category_id' => ['required', 'integer', 'exists:expense_categories,id'],
-            'name' => ['required', 'string', 'max:255', Rule::unique('expenses', 'name')->where('user_id', $this->input('user_id'))],
+            'name' => ['required', 'string', 'max:255', Rule::unique('expenses', 'name')->where('user_id', $this->integer('user_id'))],
             'amount' => ['required', 'integer', 'min:0'],
             'color' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
         ];

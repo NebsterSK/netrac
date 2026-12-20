@@ -237,7 +237,7 @@ class WeekController extends Controller
     private function takenWeekStarts(?Week $except = null): array
     {
         return Week::query()
-            ->when($except, fn ($query) => $query->whereKeyNot($except->id))
+            ->when($except, fn ($query, Week $week) => $query->whereKeyNot($week->id))
             ->orderBy('starts_on')
             ->get(['starts_on'])
             ->map(fn (Week $week): string => $week->starts_on->toDateString())
